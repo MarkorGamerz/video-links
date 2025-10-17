@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>My Video Links</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1220;--accent:#06b6d4;--muted:#94a3b8;color-scheme:dark}
+    *{box-sizing:border-box;font-family:Inter, system-ui, sans-serif}
+    body{margin:0;background:linear-gradient(180deg,var(--bg),#071025);color:#e6eef6;padding:24px}
+    .wrap{max-width:980px;margin:0 auto}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    h1{margin:0;font-size:20px}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+    form{display:flex;gap:8px;margin:16px 0}
+    input,button{padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.05);background:var(--card);color:inherit}
+    input{flex:1;min-width:0}
+    button{background:linear-gradient(90deg,var(--accent),#7c3aed);border:none;cursor:pointer}
+    .controls{display:flex;gap:8px;align-items:center;margin-bottom:16px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+    .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);padding:8px;border-radius:12px;overflow:hidden;border:1px solid rgba(255,255,255,0.03)}
+    .thumb{width:100%;aspect-ratio:16/9;background:#071327;display:block;border-radius:8px;object-fit:cover}
+    .meta{padding-top:8px}
+    .title{font-weight:600;font-size:14px;margin:0 0 6px}
+    .url{font-size:12px;color:var(--muted);word-break:break-all}
+    .small{font-size:12px;color:var(--muted)}
+    .actions{display:flex;gap:6px;margin-top:8px}
+    .ghost{background:transparent;border:1px solid rgba(255,255,255,0.03);padding:6px;border-radius:8px;cursor:pointer}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    .empty{padding:28px;border-radius:12px;background:linear-gradient(180deg,rgba(255,255,255,0.01),transparent);text-align:center;color:var(--muted)}
+    @media (max-width:520px){form{flex-direction:column} .controls{flex-direction:column;align-items:stretch}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1 id="siteTitle">My Video Links</h1>
+        <p class="lead">Ek simple page jahan aap apni videos ke links daal sakte hain — share karne ke liye ready.</p>
+      </div>
+    </header>
+
+    <div class="controls">
+      <form id="addForm" onsubmit="return false;">
+        <input id="videoTitle" placeholder="Video title (e.g. My new upload)" required />
+        <input id="videoURL" placeholder="Video URL (YouTube, Facebook, TikTok...)" required />
+        <button id="addBtn">Add</button>
+      </form>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <button class="ghost" id="clearAll">Clear all</button>
+        <button class="ghost" id="exportBtn">Export JSON</button>
+        <button class="ghost" id="importBtn">Import</button>
+      </div>
+    </div>
+
+    <main>
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" style="display:none">Abhi koi link nahi — upar form se add karen.</div>
+    </main>
+
+    <footer>
+      Tip: YouTube thumbnail auto-fetch hoti hai. Use this page locally or deploy as <code>index.html</code> on GitHub Pages.
+    </footer>
+  </div>
+
+<script>
+// Simple single-file app: stores items in localStorage
+const LS_KEY = 'video_links_site_v1'
+let items = JSON.parse(localStorage.getItem(LS_KEY) || '[]')
+const grid = document.getElementById('grid')
+const emptyBox = document.getElementById('empty')
+const titleInput = document.getElementById('videoTitle')
+const urlInput = document.getElementById('videoURL')
+const addBtn = document.getElementById('addBtn')
+
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(items)) }
+
+function parseYouTubeId(url){
+  try{
+    const u = new URL(url)
+    if(u.hostname.includes('youtube.com')) return new URLSearchParams(u.search).get('v')
+    if(u.hostname.includes('youtu.be')) return u.pathname.slice(1)
+  }catch(e){return null}
+  return null
+}
+
+function thumbFor(url){
+  const id = parseYouTubeId(url)
+  if(id) return `https://img.youtube.com/vi/${id}/hqdefault.jpg`
+  // fallback: use a placeholder (data URL) or site favicon
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360"><rect width="100%" height="100%" fill="#071327"/><text x="50%" y="50%" fill="#7dd3fc" font-size="28" text-anchor="middle" dy="8">VIDEO</text></svg>`)
+}
+
+function render(){
+  grid.innerHTML=''
+  if(items.length===0){ emptyBox.style.display='block'; return }
+  emptyBox.style.display='none'
+  items.forEach((it, idx)=>{
+    const card = document.createElement('div'); card.className='card'
+    const a = document.createElement('a'); a.href=it.url; a.target='_blank';
+    const img = document.createElement('img'); img.className='thumb'; img.src=thumbFor(it.url); img.alt=it.title
+    a.appendChild(img)
+    const meta = document.createElement('div'); meta.className='meta'
+    const h = document.createElement('p'); h.className='title'; h.textContent=it.title
+    const u = document.createElement('div'); u.className='url'; u.textContent=it.url
+    const actions = document.createElement('div'); actions.className='actions'
+    const del = document.createElement('button'); del.className='ghost'; del.textContent='Delete'; del.onclick=()=>{items.splice(idx,1); save(); render()}
+    const edit = document.createElement('button'); edit.className='ghost'; edit.textContent='Edit'; edit.onclick=()=>{ titleInput.value = it.title; urlInput.value = it.url; items.splice(idx,1); save(); render(); window.scrollTo({top:0,behavior:'smooth'}) }
+    actions.appendChild(edit); actions.appendChild(del)
+
+    meta.appendChild(h); meta.appendChild(u); meta.appendChild(actions)
+    card.appendChild(a); card.appendChild(meta)
+    grid.appendChild(card)
+  })
+}
+
+addBtn.addEventListener('click', ()=>{
+  const t = titleInput.value.trim(); const u = urlInput.value.trim();
+  if(!t || !u) return alert('Title aur URL dono bharain')
+  items.unshift({title:t,url:u,added:new Date().toISOString()})
+  save(); render(); titleInput.value=''; urlInput.value=''
+})
+
+document.getElementById('clearAll').addEventListener('click', ()=>{
+  if(confirm('Sahi ma clear karna hai?')){ items=[]; save(); render() }
+})
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  const data = JSON.stringify(items, null, 2)
+  const blob = new Blob([data], {type:'application/json'})
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a'); a.href=url; a.download='video-links.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+})
+
+document.getElementById('importBtn').addEventListener('click', ()=>{
+  const input = document.createElement('input'); input.type='file'; input.accept='application/json'
+  input.onchange = e => {
+    const f = e.target.files[0]; if(!f) return
+    const reader = new FileReader(); reader.onload = ev => {
+      try{ const parsed = JSON.parse(ev.target.result); if(Array.isArray(parsed)){ items = parsed; save(); render(); alert('Import ho gaya') } else alert('Invalid JSON format') }
+      catch(err){ alert('Invalid file') }
+    }
+    reader.readAsText(f)
+  }
+  input.click()
+})
+
+render()
+</script>
+</body>
+</html>
